@@ -1,0 +1,313 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailKey(email) {
+      return email is string && email.size() >= 3 && email.size() <= 120;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'business767875@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isRider() {
+      return isVerified() &&
+        request.auth.token.email != null &&
+        exists(/databases/$(database)/documents/riderEmails/$(request.auth.token.email.lower()));
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Entity Validation Helpers
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'name', 'phone', 'email', 'address', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'name', 'phone', 'email', 'address', 'role', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 30 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        data.address is string && data.address.size() <= 300 &&
+        data.role in ['customer', 'admin'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRider(data) {
+      return data.keys().hasAll(['name', 'phone', 'email', 'vehicleType', 'active', 'lat', 'lng', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'phone', 'email', 'vehicleType', 'active', 'lat', 'lng', 'uid', 'locationUpdatedAt', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 30 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        data.vehicleType in ['motorcycle', 'rickshaw'] &&
+        data.active is bool &&
+        data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+        data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+        (!('uid' in data) || data.uid == null || (data.uid is string && data.uid.size() <= 128)) &&
+        (!('locationUpdatedAt' in data) || data.locationUpdatedAt == null || data.locationUpdatedAt is timestamp) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRiderEmail(data) {
+      return data.keys().hasAll(['riderId', 'email', 'name', 'vehicleType', 'active', 'updatedAt']) &&
+        data.keys().hasOnly(['riderId', 'email', 'name', 'vehicleType', 'active', 'updatedAt']) &&
+        isValidId(data.riderId) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.vehicleType in ['motorcycle', 'rickshaw'] &&
+        data.active is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrderShape(data) {
+      return data.keys().hasAll([
+        'customerUid', 'customerName', 'customerPhone', 'category', 'itemsText',
+        'items', 'vehicleType', 'deliveryAddress', 'deliveryLat', 'deliveryLng',
+        'distanceKm', 'deliveryFeePkr', 'notes', 'scheduledForDaytime', 'status',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'customerUid', 'customerName', 'customerPhone', 'category', 'itemsText',
+        'items', 'vehicleType', 'deliveryAddress', 'deliveryLat', 'deliveryLng',
+        'distanceKm', 'deliveryFeePkr', 'notes', 'scheduledForDaytime', 'status',
+        'assignedRiderId', 'assignedRiderName', 'assignedRiderPhone', 'assignedRiderEmail', 'assignedRiderVehicle',
+        'riderLat', 'riderLng', 'riderLocationUpdatedAt',
+        'completedByRiderId', 'completedByRiderName', 'completedAt',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.customerUid) &&
+      data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+      data.customerPhone is string && data.customerPhone.size() >= 5 && data.customerPhone.size() <= 30 &&
+      data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+      data.itemsText is string && data.itemsText.size() >= 1 && data.itemsText.size() <= 1000 &&
+      data.items is list && data.items.size() >= 1 && data.items.size() <= 30 && data.items[0] is string &&
+      data.vehicleType in ['motorcycle', 'rickshaw'] &&
+      data.deliveryAddress is string && data.deliveryAddress.size() >= 2 && data.deliveryAddress.size() <= 300 &&
+      data.deliveryLat is number && data.deliveryLat >= -90 && data.deliveryLat <= 90 &&
+      data.deliveryLng is number && data.deliveryLng >= -180 && data.deliveryLng <= 180 &&
+      data.distanceKm is number && data.distanceKm >= 0 && data.distanceKm <= 100 &&
+      data.deliveryFeePkr is number && data.deliveryFeePkr >= 0 && data.deliveryFeePkr <= 50000 &&
+      data.notes is string && data.notes.size() <= 500 &&
+      data.scheduledForDaytime is bool &&
+      data.status in ['pending', 'scheduled_daytime', 'assigned', 'picked_up', 'on_the_way', 'completed', 'cancelled'] &&
+      (!('assignedRiderId' in data) || data.assignedRiderId == null || (data.assignedRiderId is string && data.assignedRiderId.size() <= 128)) &&
+      (!('assignedRiderName' in data) || data.assignedRiderName == null || (data.assignedRiderName is string && data.assignedRiderName.size() <= 80)) &&
+      (!('assignedRiderPhone' in data) || data.assignedRiderPhone == null || (data.assignedRiderPhone is string && data.assignedRiderPhone.size() <= 30)) &&
+      (!('assignedRiderEmail' in data) || data.assignedRiderEmail == null || (data.assignedRiderEmail is string && data.assignedRiderEmail.size() <= 120)) &&
+      (!('assignedRiderVehicle' in data) || data.assignedRiderVehicle == null || data.assignedRiderVehicle in ['motorcycle', 'rickshaw']) &&
+      (!('riderLat' in data) || data.riderLat == null || (data.riderLat is number && data.riderLat >= -90 && data.riderLat <= 90)) &&
+      (!('riderLng' in data) || data.riderLng == null || (data.riderLng is number && data.riderLng >= -180 && data.riderLng <= 180)) &&
+      (!('riderLocationUpdatedAt' in data) || data.riderLocationUpdatedAt == null || data.riderLocationUpdatedAt is timestamp) &&
+      (!('completedByRiderId' in data) || data.completedByRiderId == null || (data.completedByRiderId is string && data.completedByRiderId.size() <= 128)) &&
+      (!('completedByRiderName' in data) || data.completedByRiderName == null || (data.completedByRiderName is string && data.completedByRiderName.size() <= 80)) &&
+      (!('completedAt' in data) || data.completedAt == null || data.completedAt is timestamp) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll([
+        'channelId', 'channelType', 'participantUid', 'participantName',
+        'senderUid', 'senderName', 'senderRole', 'messageType', 'text', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'channelId', 'channelType', 'participantUid', 'participantName',
+        'senderUid', 'senderName', 'senderRole', 'messageType', 'text',
+        'audioDataUrl', 'audioDurationSec', 'createdAt'
+      ]) &&
+      isValidId(data.channelId) &&
+      data.channelType in ['rider_fleet', 'direct_support'] &&
+      isValidId(data.participantUid) &&
+      data.participantName is string && data.participantName.size() >= 1 && data.participantName.size() <= 80 &&
+      isValidId(data.senderUid) &&
+      data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+      data.senderRole in ['admin', 'rider', 'customer'] &&
+      data.messageType in ['text', 'voice'] &&
+      data.text is string && data.text.size() <= 1000 &&
+      (!('audioDataUrl' in data) || data.audioDataUrl == null || (data.audioDataUrl is string && data.audioDataUrl.size() <= 250000)) &&
+      (!('audioDurationSec' in data) || data.audioDurationSec == null || (data.audioDurationSec is number && data.audioDurationSec >= 0 && data.audioDurationSec <= 60)) &&
+      data.createdAt is timestamp;
+    }
+
+    // /users/{userId}: Private PII isolated to owner or Admin
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().role == 'customer' || (incoming().role == 'admin' && isAdmin()));
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'address', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // /riders/{riderId}: Fleet roster & live GPS (strictly Admin & Riders only; customers cannot read fleet locations)
+    match /riders/{riderId} {
+      allow get: if isValidId(riderId) && (isAdmin() || isRider());
+      allow list: if isAdmin() || isRider();
+      allow create: if isValidId(riderId) &&
+        isAdmin() &&
+        isValidRider(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(riderId) &&
+        isValidRider(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isRider() &&
+            existing().email.lower() == request.auth.token.email.lower() &&
+            (!('uid' in incoming()) || incoming().uid == null || incoming().uid == request.auth.uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['lat', 'lng', 'locationUpdatedAt', 'uid', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(riderId) && isAdmin();
+    }
+
+    // /riderEmails/{email}: Admin-managed O(1) rider verification lookup
+    match /riderEmails/{email} {
+      allow get: if isValidEmailKey(email) && (
+        isAdmin() ||
+        (isVerified() && request.auth.token.email != null && request.auth.token.email.lower() == email) ||
+        isRider()
+      );
+      allow list: if isAdmin();
+      allow create, update: if isValidEmailKey(email) &&
+        isAdmin() &&
+        isValidRiderEmail(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidEmailKey(email) && isAdmin();
+    }
+
+    // /orders/{orderId}: Customer orders, Admin dispatch, Assigned-Rider tracking & completion
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (
+        isAdmin() ||
+        resource.data.customerUid == request.auth.uid ||
+        (isRider() && resource.data.assignedRiderEmail is string && resource.data.assignedRiderEmail.lower() == request.auth.token.email.lower())
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.customerUid == request.auth.uid ||
+        (isRider() && resource.data.assignedRiderEmail is string && resource.data.assignedRiderEmail.lower() == request.auth.token.email.lower())
+      );
+      allow create: if isValidId(orderId) &&
+        isVerified() &&
+        isValidOrderShape(incoming()) &&
+        incoming().customerUid == request.auth.uid &&
+        incoming().status in ['pending', 'scheduled_daytime'] &&
+        (!('assignedRiderId' in incoming()) || incoming().assignedRiderId == null) &&
+        (!('completedByRiderId' in incoming()) || incoming().completedByRiderId == null) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId) &&
+        isVerified() &&
+        isValidOrderShape(incoming()) &&
+        incoming().customerUid == existing().customerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isRider() &&
+            existing().assignedRiderEmail is string &&
+            existing().assignedRiderEmail.lower() == request.auth.token.email.lower() &&
+            !(existing().status in ['completed', 'cancelled']) &&
+            (
+              (
+                incoming().status == existing().status &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['riderLat', 'riderLng', 'riderLocationUpdatedAt', 'updatedAt'])
+              ) ||
+              (
+                incoming().status in ['assigned', 'picked_up', 'on_the_way', 'completed'] &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'completedByRiderId', 'completedByRiderName', 'completedAt', 'updatedAt'])
+              )
+            )
+          ) ||
+          (
+            existing().customerUid == request.auth.uid &&
+            existing().status in ['pending', 'scheduled_daytime'] &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // /chatMessages/{messageId}: Real-time text & voice messages
+    match /chatMessages/{messageId} {
+      allow get: if isValidId(messageId) && isSignedIn() && (
+        isAdmin() ||
+        (isRider() && resource.data.channelType in ['rider_fleet', 'direct_support']) ||
+        (resource.data.channelType == 'direct_support' && resource.data.participantUid == request.auth.uid)
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        (isRider() && resource.data.channelType in ['rider_fleet', 'direct_support']) ||
+        (resource.data.channelType == 'direct_support' && resource.data.participantUid == request.auth.uid)
+      );
+      allow create: if isValidId(messageId) &&
+        isVerified() &&
+        isValidChatMessage(incoming()) &&
+        incoming().senderUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        (
+          (incoming().senderRole == 'admin' && isAdmin()) ||
+          (incoming().senderRole == 'rider' && isRider()) ||
+          (incoming().senderRole == 'customer' && incoming().channelType == 'direct_support' && incoming().participantUid == request.auth.uid)
+        );
+      allow update: if false;
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+  }
+}

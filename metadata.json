@@ -1,0 +1,6 @@
+{
+  "name": "SERAI NAURANG DELIVERY",
+  "description": "Fast daytime delivery across Serai Naurang, Khyber Pakhtunkhwa with live Google Maps tracking, rider dispatch, and bilingual Urdu & English support.",
+  "requestFramePermissions": ["geolocation", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

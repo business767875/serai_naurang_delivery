@@ -1,0 +1,163 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered customer or admin profile with contact and delivery area details.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "phone": { "type": "string", "minLength": 5, "maxLength": 30 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 120 },
+        "address": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "role": { "type": "string", "enum": ["customer", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "phone", "email", "address", "role", "createdAt", "updatedAt"]
+    },
+    "Rider": {
+      "title": "Rider",
+      "description": "Delivery rider managed exclusively by Admin, including vehicle type and live GPS coordinates.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "phone": { "type": "string", "minLength": 5, "maxLength": 30 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 120 },
+        "vehicleType": { "type": "string", "enum": ["motorcycle", "rickshaw"] },
+        "active": { "type": "boolean" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "uid": { "type": "string", "maxLength": 128 },
+        "locationUpdatedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "phone", "email", "vehicleType", "active", "lat", "lng", "createdAt", "updatedAt"]
+    },
+    "RiderEmailLookup": {
+      "title": "RiderEmailLookup",
+      "description": "Admin-managed lookup mapping verified lowercase rider emails to rider documents for O(1) security rules.",
+      "type": "object",
+      "properties": {
+        "riderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 120 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "vehicleType": { "type": "string", "enum": ["motorcycle", "rickshaw"] },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["riderId", "email", "name", "vehicleType", "active", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer delivery order with distance pricing (Rs 100/km), rider assignment, and live assigned-rider location.",
+      "type": "object",
+      "properties": {
+        "customerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "customerPhone": { "type": "string", "minLength": 5, "maxLength": 30 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "itemsText": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "items": { "type": "array" },
+        "vehicleType": { "type": "string", "enum": ["motorcycle", "rickshaw"] },
+        "deliveryAddress": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "deliveryLat": { "type": "number" },
+        "deliveryLng": { "type": "number" },
+        "distanceKm": { "type": "number" },
+        "deliveryFeePkr": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "scheduledForDaytime": { "type": "boolean" },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "scheduled_daytime", "assigned", "picked_up", "on_the_way", "completed", "cancelled"]
+        },
+        "assignedRiderId": { "type": "string", "maxLength": 128 },
+        "assignedRiderName": { "type": "string", "maxLength": 80 },
+        "assignedRiderPhone": { "type": "string", "maxLength": 30 },
+        "assignedRiderEmail": { "type": "string", "maxLength": 120 },
+        "assignedRiderVehicle": { "type": "string", "maxLength": 30 },
+        "riderLat": { "type": "number" },
+        "riderLng": { "type": "number" },
+        "riderLocationUpdatedAt": { "type": "string", "format": "date-time" },
+        "completedByRiderId": { "type": "string", "maxLength": 128 },
+        "completedByRiderName": { "type": "string", "maxLength": 80 },
+        "completedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "customerUid",
+        "customerName",
+        "customerPhone",
+        "category",
+        "itemsText",
+        "items",
+        "vehicleType",
+        "deliveryAddress",
+        "deliveryLat",
+        "deliveryLng",
+        "distanceKm",
+        "deliveryFeePkr",
+        "notes",
+        "scheduledForDaytime",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Real-time text or voice message in customer support or rider fleet dispatch channels.",
+      "type": "object",
+      "properties": {
+        "channelId": { "type": "string", "minLength": 1, "maxLength": 150, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channelType": { "type": "string", "enum": ["rider_fleet", "direct_support"] },
+        "participantUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "senderRole": { "type": "string", "enum": ["admin", "rider", "customer"] },
+        "messageType": { "type": "string", "enum": ["text", "voice"] },
+        "text": { "type": "string", "maxLength": 1000 },
+        "audioDataUrl": { "type": "string", "maxLength": 250000 },
+        "audioDurationSec": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "channelId",
+        "channelType",
+        "participantUid",
+        "participantName",
+        "senderUid",
+        "senderName",
+        "senderRole",
+        "messageType",
+        "text",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private customer and admin profiles keyed by Firebase Auth UID."
+    },
+    "/riders/{riderId}": {
+      "schema": { "$ref": "#/entities/Rider" },
+      "description": "Admin-managed rider fleet roster and live GPS coordinates (readable only by Admin and Riders)."
+    },
+    "/riderEmails/{email}": {
+      "schema": { "$ref": "#/entities/RiderEmailLookup" },
+      "description": "O(1) verified rider email lookup controlled exclusively by Admin."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Delivery orders scoped to owner customer, assigned rider, and admin."
+    },
+    "/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Real-time text and voice messages for customer support and rider fleet channels."
+    }
+  }
+}
